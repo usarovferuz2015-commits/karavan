@@ -1,315 +1,111 @@
-<!DOCTYPE html>
-<html lang="uz">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>KARVAN - Qarz Oldi-Berdisi</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
-        body { font-family: 'Inter', sans-serif; }
-        .glass { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); }
-        .gradient-bg { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
-        .card-hover { transition: all 0.3s ease; }
-        .card-hover:hover { transform: translateY(-5px); box-shadow: 0 20px 40px rgba(0,0,0,0.1); }
-        .animate-fade-in { animation: fadeIn 0.5s ease-in; }
-        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-        .status-paid { background: #10b981; color: white; }
-        .status-pending { background: #f59e0b; color: white; }
-        .status-overdue { background: #ef4444; color: white; }
-        .sidebar-link { transition: all 0.3s; }
-        .sidebar-link:hover, .sidebar-link.active { background: rgba(255,255,255,0.1); border-left: 4px solid #fff; }
-        .json-textarea { font-family: monospace; font-size: 12px; width: 100%; min-height: 200px; }
-    </style>
-</head>
-<body class="bg-gray-50">
+<script>
+    // Ma'lumotlar bazasi (Boshlang'ich holat)
+    let state = {
+        suppliers: [],
+        debts: [],
+        payments: [],
+        currentUser: null
+    };
 
-    <!-- Login Page -->
-    <div id="loginPage" class="fixed inset-0 gradient-bg flex items-center justify-center z-50">
-        <div class="bg-white p-8 rounded-2xl shadow-2xl w-full max-w-md animate-fade-in">
-            <div class="text-center mb-8">
-                <div class="w-20 h-20 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <i class="fas fa-store text-3xl text-white"></i>
-                </div>
-                <h1 class="text-3xl font-bold text-gray-800">KARVAN</h1>
-                <p class="text-gray-500">Qarz Oldi-Berdisi Tizimi</p>
-                <p class="text-xs text-gray-400 mt-2">GitHub Pages versiyasi</p>
-            </div>
-            
-            <form id="loginForm" class="space-y-6">
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-2">Login</label>
-                    <input type="text" id="loginUser" value="admin" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="Login">
-                </div>
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-2">Parol</label>
-                    <input type="password" id="loginPass" value="karvan2024" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="Parol">
-                </div>
-                <button type="submit" class="w-full gradient-bg text-white py-3 rounded-lg font-semibold hover:opacity-90 transition">
-                    <i class="fas fa-sign-in-alt mr-2"></i> Kirish
-                </button>
-            </form>
-            
-            <div class="mt-6 text-center text-xs text-gray-500 bg-yellow-50 p-3 rounded-lg">
-                <i class="fas fa-info-circle mr-1"></i>
-                Ma'lumotlarni saqlash uchun "Ma'lumotlar" bo'limidan fayl yuklab oling
-            </div>
-        </div>
-    </div>
+    // Sahifani yuklashda ma'lumotlarni olish
+    window.onload = () => {
+        loadFromLocal();
+        updateDashboard();
+        document.getElementById('currentDate').innerText = new Date().toLocaleDateString('uz-UZ');
+    };
 
-    <!-- Main App -->
-    <div id="mainApp" class="hidden">
-        <!-- Sidebar -->
-        <aside class="fixed left-0 top-0 h-full w-64 gradient-bg text-white z-40 overflow-y-auto">
-            <div class="p-6">
-                <div class="flex items-center space-x-3 mb-8">
-                    <div class="w-12 h-12 bg-white/20 rounded-full flex items-center justify-center">
-                        <i class="fas fa-store text-xl"></i>
-                    </div>
-                    <div>
-                        <h2 class="text-xl font-bold">KARVAN</h2>
-                        <p class="text-xs opacity-75">Supermarket</p>
-                    </div>
-                </div>
-                
-                <nav class="space-y-2">
-                    <a href="#" onclick="showPage('dashboard')" class="sidebar-link active flex items-center space-x-3 p-3 rounded-lg">
-                        <i class="fas fa-home w-5"></i><span>Bosh sahifa</span>
-                    </a>
-                    <a href="#" onclick="showPage('suppliers')" class="sidebar-link flex items-center space-x-3 p-3 rounded-lg">
-                        <i class="fas fa-truck w-5"></i><span>Firmalar</span>
-                    </a>
-                    <a href="#" onclick="showPage('debts')" class="sidebar-link flex items-center space-x-3 p-3 rounded-lg">
-                        <i class="fas fa-hand-holding-usd w-5"></i><span>Qarzlar</span>
-                    </a>
-                    <a href="#" onclick="showPage('payments')" class="sidebar-link flex items-center space-x-3 p-3 rounded-lg">
-                        <i class="fas fa-money-bill-wave w-5"></i><span>To'lovlar</span>
-                    </a>
-                    <a href="#" onclick="showPage('data')" class="sidebar-link flex items-center space-x-3 p-3 rounded-lg bg-white/10">
-                        <i class="fas fa-database w-5"></i><span>Ma'lumotlar</span>
-                    </a>
-                    <a href="#" onclick="showPage('reports')" class="sidebar-link flex items-center space-x-3 p-3 rounded-lg">
-                        <i class="fas fa-chart-bar w-5"></i><span>Hisobotlar</span>
-                    </a>
-                </nav>
-            </div>
-            
-            <div class="absolute bottom-0 w-full p-6 border-t border-white/20">
-                <button onclick="logout()" class="flex items-center space-x-3 text-white/80 hover:text-white w-full">
-                    <i class="fas fa-sign-out-alt"></i><span>Chiqish</span>
-                </button>
-            </div>
-        </aside>
+    // Sahifalararo o'tish
+    function showPage(pageId) {
+        document.querySelectorAll('.page-content').forEach(p => p.classList.add('hidden'));
+        document.getElementById(pageId).classList.remove('hidden');
+        
+        document.querySelectorAll('.sidebar-link').forEach(l => l.classList.remove('active', 'bg-white/10'));
+        event.currentTarget.classList.add('active', 'bg-white/10');
+        
+        document.getElementById('pageTitle').innerText = 
+            pageId === 'dashboard' ? 'Bosh sahifa' : 
+            pageId === 'suppliers' ? 'Firmalar' : 
+            pageId === 'debts' ? 'Qarzlar' : 
+            pageId === 'payments' ? 'To\'lovlar' : 'Ma\'lumotlar';
 
-        <!-- Main Content -->
-        <main class="ml-64 p-8">
-            <!-- Header -->
-            <header class="flex justify-between items-center mb-8 bg-white p-4 rounded-xl shadow-sm">
-                <div>
-                    <h1 id="pageTitle" class="text-2xl font-bold text-gray-800">Bosh sahifa</h1>
-                    <p class="text-gray-500 text-sm" id="currentDate"></p>
-                </div>
-                <div class="flex items-center space-x-4">
-                    <div class="bg-yellow-100 px-3 py-1 rounded-full text-xs text-yellow-800">
-                        <i class="fas fa-cloud mr-1"></i>GitHub Pages
-                    </div>
-                    <div class="flex items-center space-x-3 bg-gray-50 px-4 py-2 rounded-lg">
-                        <div class="w-10 h-10 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full flex items-center justify-center text-white font-bold">A</div>
-                        <div>
-                            <p class="font-medium text-gray-800">Administrator</p>
-                            <p class="text-xs text-gray-500">Online</p>
-                        </div>
-                    </div>
-                </div>
-            </header>
+        if(pageId === 'data') updateDataPreview();
+        if(pageId === 'suppliers') renderSuppliers();
+        if(pageId === 'debts') renderDebts();
+    }
 
-            <!-- Data Management Page -->
-            <div id="data" class="page-content hidden animate-fade-in">
-                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    <div class="bg-white p-6 rounded-xl shadow-sm">
-                        <h3 class="text-lg font-bold text-gray-800 mb-4"><i class="fas fa-download mr-2 text-blue-600"></i>Ma'lumotlarni saqlash</h3>
-                        <p class="text-gray-600 mb-4">Barcha ma'lumotlarni JSON fayl sifatida yuklab oling.</p>
-                        <button onclick="exportData()" class="w-full bg-blue-600 text-white py-3 rounded-lg hover:bg-blue-700 transition mb-4">
-                            <i class="fas fa-file-download mr-2"></i>JSON faylni yuklab olish
-                        </button>
-                        <div class="bg-blue-50 p-4 rounded-lg text-sm text-blue-800">
-                            <i class="fas fa-lightbulb mr-2"></i>
-                            <strong>Maslahat:</strong> Har kuni yoki muhim o'zgarishlardan keyin ma'lumotlarni yuklab oling.
-                        </div>
-                    </div>
+    // --- MA'LUMOTLAR BILAN ISHLASH ---
 
-                    <div class="bg-white p-6 rounded-xl shadow-sm">
-                        <h3 class="text-lg font-bold text-gray-800 mb-4"><i class="fas fa-upload mr-2 text-green-600"></i>Ma'lumotlarni tiklash</h3>
-                        <p class="text-gray-600 mb-4">Avval saqlangan JSON faylni tanlang va tizimga yuklang.</p>
-                        <input type="file" id="importFile" accept=".json" onchange="importData(this)" class="hidden">
-                        <button onclick="document.getElementById('importFile').click()" class="w-full bg-green-600 text-white py-3 rounded-lg hover:bg-green-700 transition">
-                            <i class="fas fa-file-upload mr-2"></i>JSON faylni tanlash
-                        </button>
-                        <div class="bg-yellow-50 p-4 rounded-lg text-sm text-yellow-800 mt-4">
-                            <i class="fas fa-exclamation-triangle mr-2"></i>
-                            <strong>Diqqat:</strong> Eski ma'lumotlar o'chib ketadi. Avval zaxira nusxa oling!
-                        </div>
-                    </div>
+    function saveToLocal() {
+        localStorage.setItem('karvan_data', JSON.stringify(state));
+        updateDataPreview();
+        alert("Ma'lumotlar brauzer xotirasiga saqlandi!");
+    }
 
-                    <div class="lg:col-span-2 bg-white p-6 rounded-xl shadow-sm">
-                        <h3 class="text-lg font-bold text-gray-800 mb-4"><i class="fas fa-bolt mr-2 text-yellow-600"></i>Tezkor saqlash (LocalStorage)</h3>
-                        <div class="flex gap-4">
-                            <button onclick="saveToLocal()" class="flex-1 bg-purple-600 text-white py-3 rounded-lg hover:bg-purple-700 transition">
-                                <i class="fas fa-save mr-2"></i>Brauzerga saqlash
-                            </button>
-                            <button onclick="loadFromLocal()" class="flex-1 bg-gray-600 text-white py-3 rounded-lg hover:bg-gray-700 transition">
-                                <i class="fas fa-folder-open mr-2"></i>Brauzerdan ochish
-                            </button>
-                        </div>
-                    </div>
+    function loadFromLocal() {
+        const saved = localStorage.getItem('karvan_data');
+        if (saved) {
+            state = JSON.parse(saved);
+            updateDashboard();
+        }
+    }
 
-                    <div class="lg:col-span-2 bg-white p-6 rounded-xl shadow-sm">
-                        <h3 class="text-lg font-bold text-gray-800 mb-4">Ma'lumotlar ko'rinishi</h3>
-                        <textarea id="dataPreview" class="json-textarea border border-gray-300 rounded-lg p-3" readonly></textarea>
-                    </div>
-                </div>
-            </div>
+    function exportData() {
+        const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(state, null, 2));
+        const downloadAnchorNode = document.createElement('a');
+        downloadAnchorNode.setAttribute("href", dataStr);
+        downloadAnchorNode.setAttribute("download", "karvan_backup_" + new Date().toISOString().slice(0,10) + ".json");
+        document.body.appendChild(downloadAnchorNode);
+        downloadAnchorNode.click();
+        downloadAnchorNode.remove();
+    }
 
-            <!-- Dashboard -->
-            <div id="dashboard" class="page-content animate-fade-in">
-                <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-                    <div class="bg-white p-6 rounded-xl shadow-sm card-hover border-l-4 border-blue-500">
-                        <div class="flex justify-between items-start">
-                            <div>
-                                <p class="text-gray-500 text-sm">Jami qarz (so'm)</p>
-                                <h3 class="text-2xl font-bold text-gray-800 mt-1" id="totalDebt">0</h3>
-                            </div>
-                            <div class="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center text-blue-600">
-                                <i class="fas fa-calculator"></i>
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <div class="bg-white p-6 rounded-xl shadow-sm card-hover border-l-4 border-green-500">
-                        <div class="flex justify-between items-start">
-                            <div>
-                                <p class="text-gray-500 text-sm">To'langan (so'm)</p>
-                                <h3 class="text-2xl font-bold text-gray-800 mt-1" id="totalPaid">0</h3>
-                            </div>
-                            <div class="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center text-green-600">
-                                <i class="fas fa-check-circle"></i>
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <div class="bg-white p-6 rounded-xl shadow-sm card-hover border-l-4 border-yellow-500">
-                        <div class="flex justify-between items-start">
-                            <div>
-                                <p class="text-gray-500 text-sm">Qoldiq (so'm)</p>
-                                <h3 class="text-2xl font-bold text-gray-800 mt-1" id="totalRemaining">0</h3>
-                            </div>
-                            <div class="w-12 h-12 bg-yellow-100 rounded-full flex items-center justify-center text-yellow-600">
-                                <i class="fas fa-clock"></i>
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <div class="bg-white p-6 rounded-xl shadow-sm card-hover border-l-4 border-purple-500">
-                        <div class="flex justify-between items-start">
-                            <div>
-                                <p class="text-gray-500 text-sm">Firmalar soni</p>
-                                <h3 class="text-2xl font-bold text-gray-800 mt-1" id="suppliersCount">0</h3>
-                            </div>
-                            <div class="w-12 h-12 bg-purple-100 rounded-full flex items-center justify-center text-purple-600">
-                                <i class="fas fa-building"></i>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+    function importData(input) {
+        const file = input.files[0];
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                const importedData = JSON.parse(e.target.result);
+                state = importedData;
+                saveToLocal();
+                location.reload();
+            } catch (err) {
+                alert("Fayl formati xato!");
+            }
+        };
+        reader.readAsText(file);
+    }
 
-                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    <div class="bg-white p-6 rounded-xl shadow-sm">
-                        <h3 class="text-lg font-bold text-gray-800 mb-4">Qarz dinamikasi</h3>
-                        <canvas id="debtChart" height="200"></canvas>
-                    </div>
-                    
-                    <div class="bg-white p-6 rounded-xl shadow-sm">
-                        <h3 class="text-lg font-bold text-gray-800 mb-4">So'nggi to'lovlar</h3>
-                        <div id="recentPayments" class="space-y-3"></div>
-                    </div>
-                </div>
-            </div>
+    function updateDataPreview() {
+        document.getElementById('dataPreview').value = JSON.stringify(state, null, 2);
+    }
 
-            <!-- Suppliers -->
-            <div id="suppliers" class="page-content hidden animate-fade-in">
-                <div class="bg-white rounded-xl shadow-sm overflow-hidden">
-                    <div class="p-6 border-b border-gray-200 flex justify-between items-center">
-                        <h3 class="text-lg font-bold text-gray-800">Firmalar ro'yxati</h3>
-                        <button onclick="openSupplierModal()" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">
-                            <i class="fas fa-plus mr-2"></i>Yangi firma
-                        </button>
-                    </div>
-                    <div class="overflow-x-auto">
-                        <table class="w-full">
-                            <thead class="bg-gray-50">
-                                <tr>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Firma nomi</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Telefon</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Manzil</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Jami qarz</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Amallar</th>
-                                </tr>
-                            </thead>
-                            <tbody id="suppliersTable" class="divide-y divide-gray-200"></tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
+    // --- DASHBOARD VA HISOB-KITOB ---
 
-            <!-- Debts -->
-            <div id="debts" class="page-content hidden animate-fade-in">
-                <div class="bg-white rounded-xl shadow-sm overflow-hidden">
-                    <div class="p-6 border-b border-gray-200 flex justify-between items-center flex-wrap gap-4">
-                        <h3 class="text-lg font-bold text-gray-800">Qarzlar ro'yxati</h3>
-                        <div class="flex gap-2">
-                            <select id="filterSupplier" onchange="loadDebts()" class="border border-gray-300 rounded-lg px-3 py-2">
-                                <option value="">Barcha firmalar</option>
-                            </select>
-                            <button onclick="openDebtModal()" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">
-                                <i class="fas fa-plus mr-2"></i>Yangi qarz
-                            </button>
-                        </div>
-                    </div>
-                    <div class="overflow-x-auto">
-                        <table class="w-full">
-                            <thead class="bg-gray-50">
-                                <tr>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Firma</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Tovar</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Sana</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Muddat</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Summa</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Qoldiq</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Holat</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Amallar</th>
-                                </tr>
-                            </thead>
-                            <tbody id="debtsTable" class="divide-y divide-gray-200"></tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
+    function updateDashboard() {
+        const totalD = state.debts.reduce((sum, d) => sum + Number(d.amount), 0);
+        const totalP = state.payments.reduce((sum, p) => sum + Number(p.amount), 0);
+        
+        document.getElementById('totalDebt').innerText = totalD.toLocaleString();
+        document.getElementById('totalPaid').innerText = totalP.toLocaleString();
+        document.getElementById('totalRemaining').innerText = (totalD - totalP).toLocaleString();
+        document.getElementById('suppliersCount').innerText = state.suppliers.length;
+    }
 
-            <!-- Payments -->
-            <div id="payments" class="page-content hidden animate-fade-in">
-                <div class="bg-white rounded-xl shadow-sm overflow-hidden">
-                    <div class="p-6 border-b border-gray-200 flex justify-between items-center">
-                        <h3 class="text-lg font-bold text-gray-800">To'lovlar tarixi</h3>
-                        <button onclick="openPaymentModal()" class="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700">
-                            <i class="fas fa-plus mr-2"></i>To'lov qilish
-                        </button>
-                    </div>
-                    <div class="overflow-x-auto">
-                        <table class="w-full">
-                            <thead class="bg-gray-50">
-                                <tr>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Firma</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Sana</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-g
+    // Login funksiyasi
+    document.getElementById('loginForm').onsubmit = (e) => {
+        e.preventDefault();
+        const user = document.getElementById('loginUser').value;
+        const pass = document.getElementById('loginPass').value;
+        
+        if(user === "admin" && pass === "karvan2024") {
+            document.getElementById('loginPage').classList.add('hidden');
+            document.getElementById('mainApp').classList.remove('hidden');
+        } else {
+            alert("Login yoki parol xato!");
+        }
+    };
+
+    function logout() {
+        location.reload();
+    }
+</script>
